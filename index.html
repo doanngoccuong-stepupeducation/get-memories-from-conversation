@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tra cuu Memories Extracted</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0f172a;
+      color: #e2e8f0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.5rem;
+      font-weight: 600;
+      margin-bottom: 28px;
+      color: #38bdf8;
+    }
+
+    .search-box {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    input {
+      flex: 1;
+      padding: 12px 16px;
+      border-radius: 8px;
+      border: 1px solid #334155;
+      background: #1e293b;
+      color: #f1f5f9;
+      font-size: 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input:focus { border-color: #38bdf8; }
+    input::placeholder { color: #64748b; }
+
+    button {
+      padding: 12px 24px;
+      border-radius: 8px;
+      border: none;
+      background: #0ea5e9;
+      color: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+      white-space: nowrap;
+    }
+
+    button:hover { background: #0284c7; }
+    button:disabled { background: #334155; cursor: not-allowed; }
+
+    #result {
+      background: #1e293b;
+      border-radius: 12px;
+      border: 1px solid #334155;
+      padding: 20px;
+      font-size: 13px;
+      line-height: 1.6;
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 80px;
+      display: none;
+    }
+
+    #result.show { display: block; }
+
+    .label {
+      font-size: 12px;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 6px;
+    }
+
+    #result-text { color: #94a3b8; }
+    #result-text.success { color: #4ade80; }
+    #result-text.error { color: #f87171; }
+    #result-text.null-val { color: #fbbf24; }
+
+    .history {
+      margin-top: 20px;
+    }
+
+    .history h2 {
+      font-size: 14px;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px;
+      background: #1e293b;
+      border-radius: 6px;
+      border: 1px solid #334155;
+      cursor: pointer;
+      font-size: 12px;
+      color: #94a3b8;
+      transition: border-color 0.2s;
+      overflow: hidden;
+    }
+
+    .history-item:hover { border-color: #38bdf8; }
+
+    .history-item .icon {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    .history-item .icon.found { background: #052e16; color: #4ade80; }
+    .history-item .icon.miss { background: #2d0a0a; color: #f87171; }
+    .history-item .icon.null { background: #2b1d05; color: #fbbf24; }
+
+    .history-item .cid {
+      flex: 1;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .history-item .del {
+      flex-shrink: 0;
+      width: 20px;
+      height: 20px;
+      border-radius: 4px;
+      background: transparent;
+      border: none;
+      color: #475569;
+      cursor: pointer;
+      font-size: 14px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: color 0.2s;
+    }
+
+    .history-item .del:hover { color: #f87171; }
+
+    #history-list { display: none; }
+    #history-list.show { display: flex; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Tra cuu Memories Extracted</h1>
+
+    <div class="search-box">
+      <input id="cid-input" type="text" placeholder="Nhap conversation_id..." />
+      <button id="search-btn" onclick="doSearch()">Tra cuu</button>
+    </div>
+
+    <div>
+      <div class="label">Ket qua</div>
+      <div id="result"></div>
+    </div>
+
+    <div class="history" id="history-section" style="display:none">
+      <h2>Lich su tim kiem</h2>
+      <div class="history-list" id="history-list"></div>
+    </div>
+  </div>
+
+  <script>
+    const API = 'http://localhost:8000';
+
+    // Load history from localStorage
+    let history = JSON.parse(localStorage.getItem('mem-search-history') || '[]');
+
+    function saveHistory() {
+      localStorage.setItem('mem-search-history', JSON.stringify(history));
+    }
+
+    function renderHistory() {
+      const section = document.getElementById('history-section');
+      const list = document.getElementById('history-list');
+      if (history.length === 0) {
+        section.style.display = 'none';
+        return;
+      }
+      section.style.display = 'block';
+      list.classList.add('show');
+      list.innerHTML = history.map((item, idx) => {
+        const icon = item.found === true ? 'OK' : item.found === false && item.error ? '!' : '?';
+        const cls  = item.found === true ? 'found' : item.found === false && item.error ? 'miss' : 'null';
+        const ts   = new Date(item.ts).toLocaleString('vi-VN');
+        return `<div class="history-item" onclick="fillAndSearch('${item.cid.replace(/'/g,"\\'")}')">
+          <div class="icon ${cls}">${icon}</div>
+          <div class="cid">${item.cid}</div>
+          <div class="del" onclick="event.stopPropagation(); delItem(${idx})">&#x2715;</div>
+        </div>`;
+      }).join('');
+    }
+
+    function fillAndSearch(cid) {
+      document.getElementById('cid-input').value = cid;
+      doSearch();
+    }
+
+    function delItem(idx) {
+      history.splice(idx, 1);
+      saveHistory();
+      renderHistory();
+    }
+
+    async function doSearch() {
+      const input  = document.getElementById('cid-input');
+      const btn    = document.getElementById('search-btn');
+      const result = document.getElementById('result');
+      const cid    = input.value.trim();
+
+      if (!cid) { alert('Vui long nhap conversation_id'); return; }
+
+      btn.disabled = true;
+      btn.textContent = 'Dang tra cuu...';
+      result.classList.remove('show');
+
+      try {
+        const resp  = await fetch(`${API}/memories?conversation_id=${encodeURIComponent(cid)}`);
+        const data  = await resp.json();
+        showResult(data, cid);
+        // Save to history
+        history.unshift({ cid, found: data.found, ts: new Date().toISOString() });
+        if (history.length > 20) history.pop();
+        saveHistory();
+        renderHistory();
+      } catch (e) {
+        showResult({ found: false, error: 'Khong ket noi duoc server. Dam bao backend dang chay: python backend/main.py' }, cid);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'Tra cuu';
+      }
+    }
+
+    function showResult(data, cid) {
+      const el = document.getElementById('result');
+      let text = '';
+      let cls  = '';
+
+      if (!data.found && data.error) {
+        text = `[ERROR] ${data.error}`;
+        cls  = 'error';
+      } else if (data.found && data.memories_extracted === null) {
+        text = `[NULL] Khong tim thay memories_extracted cho:\n${cid}`;
+        cls  = 'null-val';
+      } else if (data.found && data.memories_extracted !== null) {
+        const mem = data.memories_extracted;
+        const formatted = typeof mem === 'object'
+          ? JSON.stringify(mem, null, 2)
+          : String(mem);
+        text = formatted;
+        cls  = 'success';
+      } else {
+        text = `[NOT FOUND] Khong co du lieu nao cho:\n${cid}`;
+        cls  = 'null-val';
+      }
+
+      el.innerHTML = `<span id="result-text" class="${cls}">${escapeHtml(text)}</span>`;
+      el.classList.add('show');
+    }
+
+    function escapeHtml(str) {
+      return str
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+    }
+
+    // Enter key triggers search
+    document.getElementById('cid-input').addEventListener('keydown', e => {
+      if (e.key === 'Enter') doSearch();
+    });
+
+    // Init history
+    renderHistory();
+  </script>
+</body>
+</html>

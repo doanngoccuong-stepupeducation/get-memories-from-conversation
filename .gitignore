@@ -1,0 +1,2 @@
+# keep the real .env out of git
+.env
